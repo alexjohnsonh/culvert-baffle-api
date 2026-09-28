@@ -195,17 +195,6 @@ def generate_drawing(data, filename):
     if is_small_culvert:
         x_positions = []
 
-    # ---- Fixed sample for long culverts with many closely-spaced baffles ----
-    # Draw only the first SHOW_COUNT baffles at true scale rather than cramming
-    # dozens in (which stops looking to-scale); the pipe walls and the "E" length
-    # dimension still reflect the true full culvert. The standalone "BREAK /
-    # TRUNCATED VIEW" panel explains the convention.
-    SHOW_COUNT = 6
-    baffle_count_total = len(x_positions)
-    is_truncated = baffle_count_total > SHOW_COUNT
-    shown_positions = x_positions[:SHOW_COUNT]
-    shown_set = set(shown_positions)
-
     # ---- Drafting-sheet layout: title band, longitudinal+plan on the left, ----
     # ---- parameters / cross-section / title block stacked on the right ----
     fig = plt.figure(figsize=(15.5, 10.8))
@@ -213,9 +202,8 @@ def generate_drawing(data, filename):
     fig.patch.set_edgecolor(NAVY)
     fig.patch.set_linewidth(3)
 
-    ax_long = fig.add_axes([0.035, 0.505, 0.55, 0.34]); ax_long.set_facecolor(PAPER_BG)
-    ax_plan = fig.add_axes([0.035, 0.185, 0.55, 0.30]); ax_plan.set_facecolor(PAPER_BG)
-    ax_legend = fig.add_axes([0.035, 0.045, 0.55, 0.12]); ax_legend.set_facecolor(PAPER_BG)
+    ax_long = fig.add_axes([0.035, 0.495, 0.55, 0.35]); ax_long.set_facecolor(PAPER_BG)
+    ax_plan = fig.add_axes([0.035, 0.045, 0.55, 0.375]); ax_plan.set_facecolor(PAPER_BG)
     ax_cross = fig.add_axes([0.625, 0.205, 0.34, 0.46]); ax_cross.set_facecolor(PAPER_BG)
     ax_params = fig.add_axes([0.625, 0.685, 0.34, 0.20]); ax_params.set_facecolor(PAPER_BG)
     ax_titleblock = fig.add_axes([0.625, 0.045, 0.34, 0.14]); ax_titleblock.set_facecolor(PAPER_BG)
@@ -285,12 +273,12 @@ def generate_drawing(data, filename):
         
         ax_long.plot(x_curve, y_top, color='#16416f', linewidth=2)
         ax_long.plot(x_curve, y_bottom, color='#16416f', linewidth=2)
-
-        for x in shown_positions:
+        
+        for x in x_positions:
             y_bottom_at_x = -x * gradient - radius
             baffle_top = y_bottom_at_x + baffle_h_m
             ax_long.plot([x, x], [y_bottom_at_x, baffle_top], color='#16416f', linewidth=3)
-
+            
         culvert_height = diameter_m
         
     else:
@@ -301,12 +289,12 @@ def generate_drawing(data, filename):
         
         ax_long.plot(x_line, y_top, color='#16416f', linewidth=2)
         ax_long.plot(x_line, y_bottom, color='#16416f', linewidth=2)
-
-        for x in shown_positions:
+        
+        for x in x_positions:
             y_bottom_at_x = -x * gradient - height/2
             baffle_top = y_bottom_at_x + baffle_h_m
             ax_long.plot([x, x], [y_bottom_at_x, baffle_top], color='#16416f', linewidth=3)
-
+            
         culvert_height = box_h_m
 
     # SPACING DIMENSION - arrow with "A" label
@@ -371,10 +359,7 @@ def generate_drawing(data, filename):
             placement_text = "ALTERNATING OFFSET BAFFLES"
     else:
         placement_text = "CENTRED BAFFLES"
-
-    if is_truncated:
-        placement_text += f" ({baffle_count_total} TOTAL, {SHOW_COUNT} SHOWN)"
-
+    
     ax_plan.text(length_m/2, culvert_width/2 + 0.3, placement_text,
                 ha='center', va='center', fontsize=11, fontweight='bold', color='#16416f',
                 bbox=dict(boxstyle="round,pad=0.3", facecolor="white", edgecolor="#89ccea"))
@@ -404,8 +389,7 @@ def generate_drawing(data, filename):
             y_start = y_center - baffle_len_m/2
             y_end = y_center + baffle_len_m/2
 
-        if x in shown_set:
-            ax_plan.plot([x, x], [y_start, y_end], color='#16416f', linewidth=3)
+        ax_plan.plot([x, x], [y_start, y_end], color='#16416f', linewidth=3)
 
         # Remember the first baffle's transverse footprint for the cross-section view
         if cross_section_x is None:
@@ -452,27 +436,6 @@ def generate_drawing(data, filename):
     ax_plan.set_xlim(-1.0, length_m + 1.0)  # No extra space needed
     ax_plan.set_ylim(-culvert_width/2 - 0.8, culvert_width/2 + 1.2)
     ax_plan.axis('off')
-
-    # ===== BREAK / TRUNCATED VIEW (standalone legend, always shown) =====
-    ax_legend.set_xlim(0, 10); ax_legend.set_ylim(0, 3); ax_legend.axis('off')
-    ax_legend.text(5, 2.9, "BREAK / TRUNCATED VIEW", ha='center', va='top',
-                   fontweight='bold', fontsize=12, color=NAVY)
-    ax_legend.text(5, 2.4, "SECTION SHORTENED - BAFFLE SPACING CONTINUES UNIFORMLY",
-                   ha='center', va='top', fontsize=8.5, color=NAVY)
-
-    icon_y_top, icon_y_bot, gap_c = 1.15, 0.35, 5.0
-    ax_legend.plot([1.2, gap_c - 0.35], [icon_y_top, icon_y_top], color=NAVY, linewidth=2)
-    ax_legend.plot([1.2, gap_c - 0.35], [icon_y_bot, icon_y_bot], color=NAVY, linewidth=2)
-    ax_legend.plot([gap_c + 0.35, 8.8], [icon_y_top, icon_y_top], color=NAVY, linewidth=2)
-    ax_legend.plot([gap_c + 0.35, 8.8], [icon_y_bot, icon_y_bot], color=NAVY, linewidth=2)
-
-    zz_span = icon_y_top - icon_y_bot
-    zz_pad = zz_span * 0.15
-    zz_hw = 0.22
-    zz_ys = [icon_y_bot - zz_pad, icon_y_bot + zz_span * 0.28, icon_y_bot + zz_span * 0.5,
-             icon_y_bot + zz_span * 0.72, icon_y_top + zz_pad]
-    zz_xs = [gap_c, gap_c - zz_hw, gap_c + zz_hw, gap_c - zz_hw, gap_c]
-    ax_legend.plot(zz_xs, zz_ys, color=NAVY, linewidth=2, solid_capstyle='round')
 
     # ===== CROSS-SECTION VIEW (end-on, at first baffle) =====
     if shape == "round":
