@@ -92,17 +92,22 @@ def generate_drawing(data, filename):
     print(f"Drawing units: {units}")
 
     # ---- Region (baffle end-cut style) ----
-    # No explicit region field is sent today - the business rule is metric => NZ,
-    # imperial => USA, so infer it from units. An explicit "region"/"Region" field
-    # (if ever added upstream) overrides that inference.
+    # Business rule: 45 deg mitred ends are the DEFAULT everywhere; USA and Canada are
+    # the only exceptions and get 90 deg square ends instead. `region` is mapped
+    # straight to the raw Country field from the form, so this just checks for a
+    # USA/Canada match rather than trying to name every other country explicitly.
+    # is_nz here means "use the 45 deg cut", not literally "is this New Zealand".
     region_input = data.get("region", data.get("Region"))
     if region_input is not None:
         region_str = str(region_input).lower()
-        is_nz = any(k in region_str for k in ["nz", "new zealand"])
+        is_north_america = any(k in region_str for k in ["usa", "u.s.a", "united states", "canada"])
+        is_nz = not is_north_america
     else:
-        is_nz = (units == "metric")
-        region_str = f"inferred from units={units}"
-    print(f"Region: {region_str} (NZ 45deg mitred: {is_nz})")
+        # No explicit region/country provided - best-effort guess from units.
+        # Imperial strongly implies USA; without country info, default to 45 deg.
+        is_nz = (units != "imperial")
+        region_str = f"inferred from units={units} (no region/country field sent)"
+    print(f"Region: {region_str} (45deg mitred: {is_nz})")
 
     # ---- Culvert ID (optional label) ----
     culvert_id = str(data.get("culvertId", data.get("Culvert ID", data.get("culvert_id", "")))).strip()
