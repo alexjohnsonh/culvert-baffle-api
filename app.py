@@ -9,7 +9,7 @@ import uuid
 import os
 from datetime import date
 from matplotlib.patches import Rectangle, FancyBboxPatch, Polygon
-from matplotlib.offsetbox import HPacker, TextArea, AnnotationBbox
+from matplotlib.transforms import blended_transform_factory
 import re
 from flask_cors import CORS
 
@@ -495,24 +495,25 @@ def generate_drawing(data, filename):
                              arrowprops=dict(arrowstyle='<->', color='#89ccea', lw=2))
             ax_plan.text((xa1 + xa2)/2, y_a + 0.05, "A",
                          ha='center', va='bottom', fontsize=11, fontweight='bold', color='#16416f')
-        # Broken dimension line: arrow spans the section shown, with a break mark in
-        # the middle to signal it isn't to scale; label gives the true overall length.
-        ax_plan.annotate('', xy=(plan_x0, y_length_dim), xytext=(plan_x1, y_length_dim),
+        # Bottom stack is pinned to figure heights (not data units) so it never collides
+        # with the drawing, whatever the culvert size:
+        #   note baseline = title-block bottom (0.045), E label above it, arrow above that.
+        fx = blended_transform_factory(ax_plan.transData, fig.transFigure)
+        y_note, y_elabel, y_arrow = 0.045, 0.068, 0.094
+        ax_plan.annotate('', xy=(plan_x0, y_arrow), xytext=(plan_x1, y_arrow),
+                         xycoords=fx, textcoords=fx,
                          arrowprops=dict(arrowstyle='<->', color='#89ccea', lw=2))
         gap = 0.03 * plan_w
-        brk_h = 0.08
-        ax_plan.plot([plan_mid - gap, plan_mid + gap], [y_length_dim, y_length_dim],
-                     color=PAPER_BG, linewidth=4, solid_capstyle='butt', zorder=3)
+        brk_h = 0.007
+        ax_plan.plot([plan_mid - gap, plan_mid + gap], [y_arrow, y_arrow], transform=fx,
+                     color=PAPER_BG, linewidth=4, solid_capstyle='butt', zorder=3, clip_on=False)
         ax_plan.plot([plan_mid - gap, plan_mid - gap/3, plan_mid + gap/3, plan_mid + gap],
-                     [y_length_dim, y_length_dim + brk_h, y_length_dim - brk_h, y_length_dim],
-                     color='#89ccea', linewidth=2, zorder=4)
-        ax_plan.annotate(f"E = {len_sp(length_m)} OVERALL",
-                         xy=(plan_mid, y_length_dim), xytext=(0, -12), textcoords='offset points',
-                         ha='center', va='top', fontsize=11, fontweight='bold', color=NAVY,
-                         annotation_clip=False)
-        ax_plan.annotate(f"{len(plan_items)} OF {len(x_positions)} BAFFLES SHOWN",
-                         xy=(plan_mid, y_length_dim), xytext=(0, -30), textcoords='offset points',
-                         ha='center', va='top', fontsize=9, color=NAVY, annotation_clip=False)
+                     [y_arrow, y_arrow + brk_h, y_arrow - brk_h, y_arrow], transform=fx,
+                     color='#89ccea', linewidth=2, zorder=4, clip_on=False)
+        ax_plan.text(plan_mid, y_elabel, f"E = {len_sp(length_m)} OVERALL", transform=fx,
+                     ha='center', va='baseline', fontsize=11, fontweight='bold', color=NAVY)
+        ax_plan.text(plan_mid, y_note, f"{len(plan_items)} OF {len(x_positions)} BAFFLES SHOWN",
+                     transform=fx, ha='center', va='baseline', fontsize=9, color=NAVY)
     else:
         ax_plan.annotate('', xy=(0, y_length_dim), xytext=(length_m, y_length_dim),
                         arrowprops=dict(arrowstyle='<->', color='#89ccea', lw=2))
@@ -521,7 +522,14 @@ def generate_drawing(data, filename):
 
     pad_x = 1.0 if not plan_section else max(0.5, 0.08 * plan_w)
     ax_plan.set_xlim(plan_x0 - pad_x, plan_x1 + pad_x)
-    ax_plan.set_ylim(-culvert_width/2 - 0.8, culvert_width/2 + 1.2)
+    if plan_section:
+        # Scale y so the culvert's bottom wall sits at figure y = 0.125, just above the
+        # pinned E arrow (axes spans figure y 0.045 -> 0.42, i.e. bottom wall at 20%).
+        y_top = culvert_width/2 + 1.2
+        y_span = (culvert_width + 1.2) / 0.8
+        ax_plan.set_ylim(y_top - y_span, y_top)
+    else:
+        ax_plan.set_ylim(-culvert_width/2 - 0.8, culvert_width/2 + 1.2)
     ax_plan.axis('off')
 
     # ===== CROSS-SECTION VIEW (end-on, at first baffle) =====
