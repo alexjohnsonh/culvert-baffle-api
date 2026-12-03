@@ -9,6 +9,7 @@ import uuid
 import os
 from datetime import date
 from matplotlib.patches import Rectangle, FancyBboxPatch, Polygon
+from matplotlib.offsetbox import HPacker, TextArea, AnnotationBbox
 import re
 from flask_cors import CORS
 
@@ -287,13 +288,6 @@ def generate_drawing(data, filename):
     plan_mid = (plan_x0 + plan_x1) / 2.0
 
     # ===== LONGITUDINAL VIEW =====
-    # Title aligned with the "PARAMETERS" header row, not floating above the axes
-    params_box_bottom, params_box_height = 0.685, 0.20
-    header_row_y = params_box_bottom + 0.87 * params_box_height
-    long_centre_x = 0.035 + 0.55 / 2.0
-    fig.text(long_centre_x, header_row_y,
-             "LONGITUDINAL VIEW - TYPICAL SECTION" if plan_section else "LONGITUDINAL VIEW", ha='center', va='top',
-             fontweight='bold', fontsize=12, color=NAVY)
     
     if shape == "round":
         radius = diameter_m / 2.0
@@ -368,6 +362,13 @@ def generate_drawing(data, filename):
         ax_long.text(x_dim+0.15, (y_bottom_ref + y_top_ref)/2, "B", 
                     ha='left', va='center', fontsize=11, fontweight='bold', color='#16416f')
 
+    # Title sits a fixed distance (in points) above the culvert's top wall
+    long_top_wall = max(-plan_x0 * gradient, -plan_x1 * gradient) + culvert_height/2
+    ax_long.annotate("LONGITUDINAL VIEW - TYPICAL SECTION" if plan_section else "LONGITUDINAL VIEW",
+                     xy=(plan_mid, long_top_wall), xytext=(0, 22), textcoords='offset points',
+                     ha='center', va='bottom', fontweight='bold', fontsize=12, color=NAVY,
+                     annotation_clip=False)
+
     y_min = -plan_x1 * gradient - culvert_height/2 - 0.4
     y_max = -plan_x0 * gradient + culvert_height/2 + 0.5
     if plan_section:
@@ -379,8 +380,6 @@ def generate_drawing(data, filename):
     ax_long.axis('off')
 
     # ===== PLAN VIEW =====
-    ax_plan.set_title("PLAN VIEW - TYPICAL SECTION" if plan_section else "PLAN VIEW",
-                      fontweight='bold', fontsize=12, pad=15, color='#16416f')
 
     if shape == "round":
         radius = diameter_m / 2.0
@@ -414,6 +413,11 @@ def generate_drawing(data, filename):
     ax_plan.text(plan_mid, culvert_width/2 + 0.3, placement_text,
                 ha='center', va='center', fontsize=11, fontweight='bold', color='#16416f',
                 bbox=dict(boxstyle="round,pad=0.3", facecolor="white", edgecolor="#89ccea"))
+    # View title a fixed distance (in points) above the placement label
+    ax_plan.annotate("PLAN VIEW - TYPICAL SECTION" if plan_section else "PLAN VIEW",
+                     xy=(plan_mid, culvert_width/2 + 0.3), xytext=(0, 26), textcoords='offset points',
+                     ha='center', va='bottom', fontweight='bold', fontsize=12, color=NAVY,
+                     annotation_clip=False)
 
     cross_section_x = None
     cross_section_y_start = None
@@ -488,8 +492,16 @@ def generate_drawing(data, filename):
                              arrowprops=dict(arrowstyle='<->', color='#89ccea', lw=2))
             ax_plan.text((xa1 + xa2)/2, y_a + 0.05, "A",
                          ha='center', va='bottom', fontsize=11, fontweight='bold', color='#16416f')
-        ax_plan.text(plan_mid, y_length_dim, f"{len(plan_items)} OF {len(x_positions)} BAFFLES SHOWN - E = {len_sp(length_m)} OVERALL",
-                     ha='center', va='top', fontsize=10, fontweight='bold', color='#16416f')
+        # Note with the "= <length>" part in the accent colour
+        note = HPacker(children=[
+            TextArea(f"{len(plan_items)} OF {len(x_positions)} BAFFLES SHOWN - E ",
+                     textprops=dict(fontsize=10, fontweight='bold', color=NAVY)),
+            TextArea(f"= {len_sp(length_m)}",
+                     textprops=dict(fontsize=10, fontweight='bold', color=ACCENT)),
+            TextArea(" OVERALL", textprops=dict(fontsize=10, fontweight='bold', color=NAVY)),
+        ], align="baseline", pad=0, sep=0)
+        ax_plan.add_artist(AnnotationBbox(note, (plan_mid, y_length_dim), box_alignment=(0.5, 1.0),
+                                          frameon=False, annotation_clip=False))
     else:
         ax_plan.annotate('', xy=(0, y_length_dim), xytext=(length_m, y_length_dim),
                         arrowprops=dict(arrowstyle='<->', color='#89ccea', lw=2))
