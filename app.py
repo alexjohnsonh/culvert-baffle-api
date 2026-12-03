@@ -362,12 +362,15 @@ def generate_drawing(data, filename):
         ax_long.text(x_dim+0.15, (y_bottom_ref + y_top_ref)/2, "B", 
                     ha='left', va='center', fontsize=11, fontweight='bold', color='#16416f')
 
-    # Title sits a fixed distance (in points) above the culvert's top wall
-    long_top_wall = max(-plan_x0 * gradient, -plan_x1 * gradient) + culvert_height/2
-    ax_long.annotate("LONGITUDINAL VIEW - TYPICAL SECTION" if plan_section else "LONGITUDINAL VIEW",
-                     xy=(plan_mid, long_top_wall), xytext=(0, 22), textcoords='offset points',
-                     ha='center', va='bottom', fontweight='bold', fontsize=12, color=NAVY,
-                     annotation_clip=False)
+    # Title aligned with the "PARAMETERS" header row; "TYPICAL SECTION" subtitle below it
+    params_box_bottom, params_box_height = 0.685, 0.20
+    header_row_y = params_box_bottom + 0.87 * params_box_height
+    long_centre_x = 0.035 + 0.55 / 2.0
+    fig.text(long_centre_x, header_row_y, "LONGITUDINAL VIEW", ha='center', va='top',
+             fontweight='bold', fontsize=12, color=NAVY)
+    if plan_section:
+        fig.text(long_centre_x, header_row_y - 0.028, "TYPICAL SECTION", ha='center', va='top',
+                 fontsize=10, color=NAVY)
 
     y_min = -plan_x1 * gradient - culvert_height/2 - 0.4
     y_max = -plan_x0 * gradient + culvert_height/2 + 0.5
@@ -503,10 +506,12 @@ def generate_drawing(data, filename):
         ax_plan.plot([plan_mid - gap, plan_mid - gap/3, plan_mid + gap/3, plan_mid + gap],
                      [y_length_dim, y_length_dim + brk_h, y_length_dim - brk_h, y_length_dim],
                      color='#89ccea', linewidth=2, zorder=4)
-        ax_plan.text(plan_mid, y_length_dim - 0.1, f"E = {len_sp(length_m)} OVERALL",
-                     ha='center', va='top', fontsize=11, fontweight='bold', color=NAVY)
+        ax_plan.annotate(f"E = {len_sp(length_m)} OVERALL",
+                         xy=(plan_mid, y_length_dim), xytext=(0, -12), textcoords='offset points',
+                         ha='center', va='top', fontsize=11, fontweight='bold', color=NAVY,
+                         annotation_clip=False)
         ax_plan.annotate(f"{len(plan_items)} OF {len(x_positions)} BAFFLES SHOWN",
-                         xy=(plan_mid, y_length_dim - 0.1), xytext=(0, -18), textcoords='offset points',
+                         xy=(plan_mid, y_length_dim), xytext=(0, -30), textcoords='offset points',
                          ha='center', va='top', fontsize=9, color=NAVY, annotation_clip=False)
     else:
         ax_plan.annotate('', xy=(0, y_length_dim), xytext=(length_m, y_length_dim),
