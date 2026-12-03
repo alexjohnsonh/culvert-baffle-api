@@ -492,16 +492,22 @@ def generate_drawing(data, filename):
                              arrowprops=dict(arrowstyle='<->', color='#89ccea', lw=2))
             ax_plan.text((xa1 + xa2)/2, y_a + 0.05, "A",
                          ha='center', va='bottom', fontsize=11, fontweight='bold', color='#16416f')
-        # Note with the "= <length>" part in the accent colour
-        note = HPacker(children=[
-            TextArea(f"{len(plan_items)} OF {len(x_positions)} BAFFLES SHOWN - E ",
-                     textprops=dict(fontsize=10, fontweight='bold', color=NAVY)),
-            TextArea(f"= {len_sp(length_m)}",
-                     textprops=dict(fontsize=10, fontweight='bold', color=ACCENT)),
-            TextArea(" OVERALL", textprops=dict(fontsize=10, fontweight='bold', color=NAVY)),
-        ], align="baseline", pad=0, sep=0)
-        ax_plan.add_artist(AnnotationBbox(note, (plan_mid, y_length_dim), box_alignment=(0.5, 1.0),
-                                          frameon=False, annotation_clip=False))
+        # Broken dimension line: arrow spans the section shown, with a break mark in
+        # the middle to signal it isn't to scale; label gives the true overall length.
+        ax_plan.annotate('', xy=(plan_x0, y_length_dim), xytext=(plan_x1, y_length_dim),
+                         arrowprops=dict(arrowstyle='<->', color='#89ccea', lw=2))
+        gap = 0.03 * plan_w
+        brk_h = 0.08
+        ax_plan.plot([plan_mid - gap, plan_mid + gap], [y_length_dim, y_length_dim],
+                     color=PAPER_BG, linewidth=4, solid_capstyle='butt', zorder=3)
+        ax_plan.plot([plan_mid - gap, plan_mid - gap/3, plan_mid + gap/3, plan_mid + gap],
+                     [y_length_dim, y_length_dim + brk_h, y_length_dim - brk_h, y_length_dim],
+                     color='#89ccea', linewidth=2, zorder=4)
+        ax_plan.text(plan_mid, y_length_dim - 0.1, f"E = {len_sp(length_m)} OVERALL",
+                     ha='center', va='top', fontsize=11, fontweight='bold', color=NAVY)
+        ax_plan.annotate(f"{len(plan_items)} OF {len(x_positions)} BAFFLES SHOWN",
+                         xy=(plan_mid, y_length_dim - 0.1), xytext=(0, -18), textcoords='offset points',
+                         ha='center', va='top', fontsize=9, color=NAVY, annotation_clip=False)
     else:
         ax_plan.annotate('', xy=(0, y_length_dim), xytext=(length_m, y_length_dim),
                         arrowprops=dict(arrowstyle='<->', color='#89ccea', lw=2))
