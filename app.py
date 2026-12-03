@@ -18,6 +18,10 @@ NAVY = '#16416f'
 ACCENT = '#89ccea'
 PAPER_BG = '#ffffff'
 
+# Plan view switches to a typical middle section above this many baffles
+MAX_PLAN_BAFFLES = 12
+PLAN_SECTION_BAFFLES = 8
+
 app = Flask(__name__)
 CORS(app, resources={r"/*": {"origins": [
     "https://ats-environmental.com",
@@ -262,24 +266,43 @@ def generate_drawing(data, filename):
     ax_titleblock.text(0.07, 0.26, "NOT TO SCALE", fontsize=9.5, color=NAVY, va='top', ha='left')
     ax_titleblock.text(0.53, 0.26, date.today().strftime("%d %b %Y").upper(), fontsize=9.5, color=NAVY, va='top', ha='left')
 
+    # ===== TYPICAL SECTION (shared by longitudinal + plan views) =====
+    # Long culverts pack the baffles too tightly to read, so the plan and longitudinal views switch to a
+    # typical middle section (PLAN_SECTION_BAFFLES baffles) with break lines at each end.
+    # The start index is kept even so the alternating-offset pattern matches the full run.
+    plan_section = len(x_positions) > MAX_PLAN_BAFFLES
+    if plan_section:
+        n_show = PLAN_SECTION_BAFFLES
+        s_idx = max(0, (len(x_positions) - n_show) // 2)
+        s_idx -= s_idx % 2
+        plan_items = list(enumerate(x_positions))[s_idx:s_idx + n_show]
+        plan_x0 = plan_items[0][1] - spacing_m / 2.0
+        plan_x1 = plan_items[-1][1] + spacing_m / 2.0
+    else:
+        plan_items = list(enumerate(x_positions))
+        plan_x0, plan_x1 = 0.0, length_m
+    plan_w = plan_x1 - plan_x0
+    plan_mid = (plan_x0 + plan_x1) / 2.0
+
     # ===== LONGITUDINAL VIEW =====
     # Title aligned with the "PARAMETERS" header row, not floating above the axes
     params_box_bottom, params_box_height = 0.685, 0.20
     header_row_y = params_box_bottom + 0.87 * params_box_height
     long_centre_x = 0.035 + 0.55 / 2.0
-    fig.text(long_centre_x, header_row_y, "LONGITUDINAL VIEW", ha='center', va='top',
+    fig.text(long_centre_x, header_row_y,
+             "LONGITUDINAL VIEW - TYPICAL SECTION" if plan_section else "LONGITUDINAL VIEW", ha='center', va='top',
              fontweight='bold', fontsize=12, color=NAVY)
     
     if shape == "round":
         radius = diameter_m / 2.0
-        x_curve = np.linspace(0, length_m, 100)
+        x_curve = np.linspace(plan_x0, plan_x1, 100)
         y_top = -x_curve * gradient + radius
         y_bottom = -x_curve * gradient - radius
         
         ax_long.plot(x_curve, y_top, color='#16416f', linewidth=2)
         ax_long.plot(x_curve, y_bottom, color='#16416f', linewidth=2)
         
-        for x in x_positions:
+        for _, x in plan_items:
             y_bottom_at_x = -x * gradient - radius
             baffle_top = y_bottom_at_x + baffle_h_m
             ax_long.plot([x, x], [y_bottom_at_x, baffle_top], color='#16416f', linewidth=3)
@@ -288,23 +311,33 @@ def generate_drawing(data, filename):
         
     else:
         height = box_h_m
-        x_line = np.array([0, length_m])
+        x_line = np.array([plan_x0, plan_x1])
         y_top = -x_line * gradient + height/2
         y_bottom = -x_line * gradient - height/2
         
         ax_long.plot(x_line, y_top, color='#16416f', linewidth=2)
         ax_long.plot(x_line, y_bottom, color='#16416f', linewidth=2)
         
-        for x in x_positions:
+        for _, x in plan_items:
             y_bottom_at_x = -x * gradient - height/2
             baffle_top = y_bottom_at_x + baffle_h_m
             ax_long.plot([x, x], [y_bottom_at_x, baffle_top], color='#16416f', linewidth=3)
             
         culvert_height = box_h_m
 
+    if plan_section:
+        # Break symbols across the culvert at both cut ends (follow the gradient)
+        zig = 0.025 * plan_w
+        for xb in (plan_x0, plan_x1):
+            yc = -xb * gradient
+            y_lo, y_hi = yc - culvert_height/2 - 0.12, yc + culvert_height/2 + 0.12
+            ax_long.plot([xb, xb, xb - zig, xb + zig, xb, xb],
+                         [y_lo, yc - 0.12, yc - 0.04, yc + 0.04, yc + 0.12, y_hi],
+                         color='#16416f', linewidth=1.2)
+
     # SPACING DIMENSION - arrow with "A" label
-    if len(x_positions) >= 2:
-        x1, x2 = x_positions[0], x_positions[1]
+    if len(plan_items) >= 2:
+        x1, x2 = plan_items[0][1], plan_items[1][1]
         if shape == "round":
             y_dim = -((x1 + x2)/2) * gradient + diameter_m/4
         else:
@@ -316,15 +349,16 @@ def generate_drawing(data, filename):
                     ha='center', va='bottom', fontsize=11, fontweight='bold', color='#16416f')
 
     # BAFFLE HEIGHT DIMENSION - arrow with "B" label
-    if x_positions:
-        x_ref = x_positions[-1]
+    if plan_items:
+        x_ref = plan_items[-1][1]
         if shape == "round":
             y_bottom_ref = -x_ref * gradient - diameter_m/2 - 0.05
         else:
             y_bottom_ref = -x_ref * gradient - box_h_m/2 - 0.05
         
         y_top_ref = y_bottom_ref + baffle_h_m + 0.1
-        x_dim = x_ref + 0.3
+        # In section mode sit B just outside the right-hand break line so they don't clash
+        x_dim = (plan_x1 + 0.025 * plan_w + 0.15) if plan_section else (x_ref + 0.3)
         
         ax_long.annotate('', xy=(x_dim, y_bottom_ref), xytext=(x_dim, y_top_ref),
                         arrowprops=dict(arrowstyle='<->', color='#89ccea', lw=2))
@@ -332,26 +366,36 @@ def generate_drawing(data, filename):
         ax_long.text(x_dim+0.15, (y_bottom_ref + y_top_ref)/2, "B", 
                     ha='left', va='center', fontsize=11, fontweight='bold', color='#16416f')
 
-    y_min = -length_m * gradient - culvert_height/2 - 0.4
-    y_max = culvert_height/2 + 0.5
-    ax_long.set_xlim(-1.0, length_m + 1.5)
+    y_min = -plan_x1 * gradient - culvert_height/2 - 0.4
+    y_max = -plan_x0 * gradient + culvert_height/2 + 0.5
+    if plan_section:
+        long_pad = max(0.5, 0.08 * plan_w)
+        ax_long.set_xlim(plan_x0 - long_pad, plan_x1 + long_pad + 0.5)
+    else:
+        ax_long.set_xlim(-1.0, length_m + 1.5)
     ax_long.set_ylim(y_min - 0.3, y_max + 0.3)
     ax_long.axis('off')
 
     # ===== PLAN VIEW =====
-    ax_plan.set_title("PLAN VIEW", fontweight='bold', fontsize=12, pad=15, color='#16416f')
-    
+    ax_plan.set_title("PLAN VIEW - TYPICAL SECTION" if plan_section else "PLAN VIEW",
+                      fontweight='bold', fontsize=12, pad=15, color='#16416f')
+
     if shape == "round":
         radius = diameter_m / 2.0
-        ax_plan.plot([0, length_m], [radius, radius], color='#16416f', linewidth=2)
-        ax_plan.plot([0, length_m], [-radius, -radius], color='#16416f', linewidth=2)
         culvert_width = diameter_m
     else:
-        width = box_w_m
-        height = box_h_m
-        ax_plan.plot([0, length_m], [height/2, height/2], color='#16416f', linewidth=2)
-        ax_plan.plot([0, length_m], [-height/2, -height/2], color='#16416f', linewidth=2)
         culvert_width = box_h_m
+    ax_plan.plot([plan_x0, plan_x1], [culvert_width/2, culvert_width/2], color='#16416f', linewidth=2)
+    ax_plan.plot([plan_x0, plan_x1], [-culvert_width/2, -culvert_width/2], color='#16416f', linewidth=2)
+
+    if plan_section:
+        # Drafting break symbols across the culvert at both cut ends
+        zig = 0.025 * plan_w
+        y_lo, y_hi = -culvert_width/2 - 0.12, culvert_width/2 + 0.12
+        for xb in (plan_x0, plan_x1):
+            ys = [y_lo, -0.12, -0.04, 0.04, 0.12, y_hi]
+            xs = [xb, xb, xb - zig, xb + zig, xb, xb]
+            ax_plan.plot(xs, ys, color='#16416f', linewidth=1.2)
 
     # PLACEMENT TEXT
     if placement == "offset":
@@ -365,7 +409,7 @@ def generate_drawing(data, filename):
     else:
         placement_text = "CENTRED BAFFLES"
     
-    ax_plan.text(length_m/2, culvert_width/2 + 0.3, placement_text,
+    ax_plan.text(plan_mid, culvert_width/2 + 0.3, placement_text,
                 ha='center', va='center', fontsize=11, fontweight='bold', color='#16416f',
                 bbox=dict(boxstyle="round,pad=0.3", facecolor="white", edgecolor="#89ccea"))
 
@@ -373,7 +417,7 @@ def generate_drawing(data, filename):
     cross_section_y_start = None
     cross_section_y_end = None
 
-    for i, x in enumerate(x_positions):
+    for i, x in plan_items:
         if placement == "offset" and shape == "box":
             if i % 2 == 0:
                 y_start = -culvert_width/2
@@ -403,8 +447,8 @@ def generate_drawing(data, filename):
             cross_section_y_end = y_end
 
     # BAFFLE LENGTH - arrow with "C" label
-    if x_positions and (placement != "centered" or shape == "round"):
-        x_ref = x_positions[0]
+    if plan_items and (placement != "centered" or shape == "round"):
+        x_ref = plan_items[0][1]
         if placement == "offset" and shape == "box":
             y_center = -culvert_width/2 + baffle_len_m/2
             y1_ref = -culvert_width/2
@@ -422,7 +466,7 @@ def generate_drawing(data, filename):
 
     # DIAMETER - arrow with "D" label
     if shape == "round":
-        x_diam = -0.3
+        x_diam = plan_x0 - 0.3
         y_top_diam = radius
         y_bottom_diam = -radius
         
@@ -433,12 +477,25 @@ def generate_drawing(data, filename):
 
     # LENGTH - arrow with "E" label
     y_length_dim = -culvert_width/2 - 0.3
-    ax_plan.annotate('', xy=(0, y_length_dim), xytext=(length_m, y_length_dim),
-                    arrowprops=dict(arrowstyle='<->', color='#89ccea', lw=2))
-    ax_plan.text(length_m/2, y_length_dim-0.1, "E", 
-                ha='center', va='top', fontsize=11, fontweight='bold', color='#16416f')
+    if plan_section:
+        # Section only: dimension the spacing here and note the full run instead of E
+        if len(plan_items) >= 2:
+            xa1, xa2 = plan_items[0][1], plan_items[1][1]
+            y_a = culvert_width/2 + 0.12
+            ax_plan.annotate('', xy=(xa1, y_a), xytext=(xa2, y_a),
+                             arrowprops=dict(arrowstyle='<->', color='#89ccea', lw=2))
+            ax_plan.text((xa1 + xa2)/2, y_a + 0.05, "A",
+                         ha='center', va='bottom', fontsize=11, fontweight='bold', color='#16416f')
+        ax_plan.text(plan_mid, y_length_dim, f"{len(plan_items)} OF {len(x_positions)} BAFFLES SHOWN - E = {len_sp(length_m)} OVERALL",
+                     ha='center', va='top', fontsize=10, fontweight='bold', color='#16416f')
+    else:
+        ax_plan.annotate('', xy=(0, y_length_dim), xytext=(length_m, y_length_dim),
+                        arrowprops=dict(arrowstyle='<->', color='#89ccea', lw=2))
+        ax_plan.text(length_m/2, y_length_dim-0.1, "E",
+                    ha='center', va='top', fontsize=11, fontweight='bold', color='#16416f')
 
-    ax_plan.set_xlim(-1.0, length_m + 1.0)  # No extra space needed
+    pad_x = 1.0 if not plan_section else max(0.5, 0.08 * plan_w)
+    ax_plan.set_xlim(plan_x0 - pad_x, plan_x1 + pad_x)
     ax_plan.set_ylim(-culvert_width/2 - 0.8, culvert_width/2 + 1.2)
     ax_plan.axis('off')
 
