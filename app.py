@@ -226,7 +226,8 @@ def generate_drawing(data, filename):
     if culvert_id:
         title = f"{title} | {culvert_id}"
 
-    fig.text(0.5, 0.955, title, ha='center', va='center', fontsize=19, fontweight='bold', color=NAVY)
+    # Centred between the top page border (1.0) and the divider line (0.905)
+    fig.text(0.5, (1.0 + 0.905) / 2.0, title, ha='center', va='center', fontsize=19, fontweight='bold', color=NAVY)
     title_divider = plt.Line2D([0.035, 0.965], [0.905, 0.905], transform=fig.transFigure, color=NAVY, linewidth=1)
     fig.add_artist(title_divider)
 
@@ -257,14 +258,15 @@ def generate_drawing(data, filename):
     # ===== TITLE BLOCK (bottom right) =====
     ax_titleblock.set_xlim(0, 1); ax_titleblock.set_ylim(0, 1); ax_titleblock.axis('off')
     ax_titleblock.add_patch(Rectangle((0, 0), 1, 1, fill=False, edgecolor=NAVY, linewidth=1.5, transform=ax_titleblock.transAxes))
-    ax_titleblock.text(0.07, 0.88, "CULVERT BAFFLE LAYOUT", fontsize=11, fontweight='bold', color=NAVY, va='top', ha='left')
+    # Row bands: 0.76-1.0 (header), 0.38-0.76, 0-0.38 - text centred vertically in each
+    ax_titleblock.text(0.07, 0.88, "CULVERT BAFFLE LAYOUT", fontsize=11, fontweight='bold', color=NAVY, va='center', ha='left')
     ax_titleblock.plot([0, 1], [0.76, 0.76], color=NAVY, linewidth=1)
     ax_titleblock.plot([0, 1], [0.38, 0.38], color=NAVY, linewidth=1)
     ax_titleblock.plot([0.5, 0.5], [0, 0.76], color=NAVY, linewidth=1)
-    ax_titleblock.text(0.07, 0.64, "ATS ENVIRONMENTAL", fontsize=9.5, color=NAVY, va='top', ha='left')
-    ax_titleblock.text(0.53, 0.64, "ADMIN@ATS-\nENVIRONMENTAL.COM", fontsize=9.5, color=NAVY, va='top', ha='left', linespacing=1.6)
-    ax_titleblock.text(0.07, 0.26, "NOT TO SCALE", fontsize=9.5, color=NAVY, va='top', ha='left')
-    ax_titleblock.text(0.53, 0.26, date.today().strftime("%d %b %Y").upper(), fontsize=9.5, color=NAVY, va='top', ha='left')
+    ax_titleblock.text(0.07, 0.57, "ATS ENVIRONMENTAL", fontsize=9.5, color=NAVY, va='center', ha='left')
+    ax_titleblock.text(0.53, 0.57, "ADMIN@ATS-\nENVIRONMENTAL.COM", fontsize=9.5, color=NAVY, va='center', ha='left', linespacing=1.6)
+    ax_titleblock.text(0.07, 0.19, "NOT TO SCALE", fontsize=9.5, color=NAVY, va='center', ha='left')
+    ax_titleblock.text(0.53, 0.19, date.today().strftime("%d %b %Y").upper(), fontsize=9.5, color=NAVY, va='center', ha='left')
 
     # ===== TYPICAL SECTION (shared by longitudinal + plan views) =====
     # Long culverts pack the baffles too tightly to read, so the plan and longitudinal views switch to a
